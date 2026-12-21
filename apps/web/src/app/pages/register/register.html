@@ -8,6 +8,7 @@
         <label class="block text-sm text-ink/80 mb-1">Nombre (opcional)</label>
         <input
           type="text"
+          maxlength="255"
           formControlName="name"
           class="w-full px-3 py-2 rounded-md border border-border bg-white text-ink focus:outline-none focus:ring-2 focus:ring-terracotta/40"
           placeholder="Emi"
@@ -36,7 +37,10 @@
           placeholder="••••••••"
         />
         @if (form.get('password')?.touched && form.get('password')?.invalid) {
-        <p class="text-xs text-red-600 mt-1">Mínimo 6 caracteres</p>
+        <p class="text-xs text-red-600 mt-1">
+          @if (form.get('password')?.hasError('maxBytes')) { Es demasiado larga: probá con una más corta
+          } @else { Mínimo {{ minLength }} caracteres }
+        </p>
         }
       </div>
 

@@ -1,3 +1,50 @@
+# Forja API
+
+Los comandos se corren desde la raíz del repo, donde está el único `pnpm-lock.yaml`.
+
+| Comando | Qué hace |
+| --- | --- |
+| `pnpm run dev:api` | Desarrollo. Usa `apps/api/.env` (copiar de `.env.example`) |
+| `pnpm run check` | Todo lo que corre el CI, API y web |
+| `pnpm run test:api:pg` | Tests que necesitan un Postgres de verdad |
+| `pnpm run audit:prod` | Vulnerabilidades en dependencias de producción |
+| `pnpm --filter api run migrate:prod` | Aplica las migraciones con el build, sin drizzle-kit |
+| `pnpm --filter api run start:prod` | Arranca el build |
+
+**Variables de entorno:** están explicadas en [`.env.example`](.env.example) y se validan al
+arrancar. Si `NODE_ENV` falta se aplican las reglas de producción.
+
+**Tests con Postgres:** definir `TEST_DATABASE_URL` con un usuario que pueda crear bases; se crea
+una temporal y se borra. Con el `compose.yml` de esta carpeta:
+`postgresql://foja:foja_dev_password@localhost:5432/postgres`. Sin la variable se saltean.
+
+**Arranque en Railway:** el comando tiene que ser `start:prod`. `start` es de desarrollo: carga
+`NODE_ENV=development` y con eso se saltea las reglas de producción.
+
+**Proxy:** `TRUST_PROXY` es cuántos proxies hay delante de la API, y de ahí sale la IP con la que se
+limitan los intentos de ingreso. Al desplegar hay que comprobarlo con 11 ingresos fallidos en menos
+de un minuto, cada uno con un `X-Forwarded-For` inventado y distinto:
+
+```bash
+for i in $(seq 1 11); do
+  curl -s -o /dev/null -w '%{http_code}\n' https://LA-API/api/auth/login \
+    -H 'Content-Type: application/json' -H "X-Forwarded-For: 203.0.113.$i" \
+    -d '{"email":"nadie@example.com","password":"incorrecta"}'
+done
+```
+
+Está bien si los primeros 10 dan 401, el 11 da 429 y el log `Límite superado` muestra tu IP pública.
+Si no:
+
+- **El 11 da 401:** el valor es más alto que la cantidad real, y se toma la IP que inventa el
+  cliente: cualquiera esquiva el límite. Hay que bajarlo. (También pasa con más de una réplica.)
+- **El 11 da 429 pero la IP del log no es la tuya:** el valor es más bajo, y la IP es la de un proxy:
+  todas las personas comparten un mismo límite. Hay que subirlo de a uno y volver a probar.
+
+El conteo vive en memoria: es por instancia y se reinicia con cada despliegue.
+
+---
+
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>

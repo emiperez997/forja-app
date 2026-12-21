@@ -344,6 +344,46 @@ describe('App', () => {
       expect(patches('B')).toHaveLength(0);
       expect(root.textContent).toContain('no se insertó');
     });
+
+    it.each([
+      [413, '5 MB'],
+      [415, 'JPG, PNG, WebP o GIF'],
+      [429, 'Esperá un minuto'],
+      [502, 'No se pudo subir la imagen'],
+    ])('explica por qué no se pudo subir una imagen (%s)', async (status, message) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await start([node('A')]);
+      await openNote('A');
+      const input = root.querySelector<HTMLInputElement>('app-editor input[type=file]')!;
+      Object.defineProperty(input, 'files', { value: [new File(['x'], 'foto.png')] });
+      input.dispatchEvent(new Event('change'));
+      await fail(
+        http.expectOne((r) => r.url.endsWith('/api/uploads/image')),
+        status,
+      );
+      expect(root.querySelector('app-notices')!.textContent).toContain(message);
+    });
+  });
+
+  describe('caracteres que el servidor no puede guardar', () => {
+    it('se sacan del texto pegado y la nota se guarda', async () => {
+      await start([node('A')]);
+      await openNote('A');
+      await type('hola\0 chau\ud83d 😀');
+      await tick(800);
+      const req = patch('A');
+      expect(sentText(req)).toContain('hola chau 😀');
+      expect(sentText(req)).not.toContain('\\u0000');
+      await save(req, 'A');
+      await tick(2000);
+      expect(patches('A')).toHaveLength(0);
+    });
+
+    it('un título que solo tiene eso queda como "Sin título"', async () => {
+      await start([node('A')]);
+      TestBed.inject(AutosaveService).rename(node('A'), '\0');
+      expect(patch('A').request.body).toEqual({ title: 'Sin título' });
+    });
   });
 
   // --- títulos ---
@@ -910,6 +950,17 @@ describe('App', () => {
         expect(editor().getText()).toBe('rescatame!');
         expect(root.querySelector('app-notices')!.textContent!.trim()).toBe('');
         expect(root.querySelectorAll('app-tree li')).toHaveLength(2);
+      });
+
+      it('una nota con el título vacío (datos viejos) se rescata como "Sin título"', async () => {
+        await start([node('A', { title: '' })]);
+        await click(root.querySelector<HTMLElement>('app-tree span')!);
+        await type('rescatame');
+        await tick(800);
+        await fail(patch('A'), 404);
+        await click('Guardar como nota nueva');
+        const post = http.expectOne((r) => r.method === 'POST');
+        expect(post.request.body.title).toBe('Sin título');
       });
 
       it('si no se puede crear la nueva, el texto sigue', async () => {

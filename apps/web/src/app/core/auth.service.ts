@@ -12,6 +12,14 @@ import { ModalService } from './modal.service';
 
 const TOKEN_KEY = 'forja_token';
 
+const AUTH_ERRORS: Partial<Record<number, string>> = {
+  0: 'No hay conexión con el servidor.',
+  400: 'Revisá el email y la contraseña: el servidor no los aceptó.',
+  401: 'Email o contraseña incorrectos',
+  409: 'Ese email ya está registrado',
+  429: 'Demasiados intentos. Esperá unos minutos y volvé a probar.',
+};
+
 /** El id de usuario viene en el JWT. Solo se usa para saber de quién es un borrador. */
 function userIdOf(token: string): string {
   try {
@@ -44,6 +52,11 @@ export class AuthService {
     if (token) this.autosave.startSession(userIdOf(token));
   }
 
+  /** Para que un error no quede a la vista al pasar del ingreso al registro. */
+  clearError() {
+    this.errorMessage.set(null);
+  }
+
   login(email: string, password: string) {
     this.loading.set(true);
     this.errorMessage.set(null);
@@ -58,11 +71,7 @@ export class AuthService {
         }),
         catchError((err) => {
           this.loading.set(false);
-          this.errorMessage.set(
-            err.status === 401
-              ? 'Email o contraseña incorrectos'
-              : 'Ocurrió un error, intentá de nuevo',
-          );
+          this.errorMessage.set(AUTH_ERRORS[err.status] ?? 'Ocurrió un error, intentá de nuevo');
           return throwError(() => err);
         }),
       );
@@ -86,11 +95,7 @@ export class AuthService {
         }),
         catchError((err) => {
           this.loading.set(false);
-          this.errorMessage.set(
-            err.status === 409
-              ? 'Ese email ya está registrado'
-              : 'Ocurrió un error, intentá de nuevo',
-          );
+          this.errorMessage.set(AUTH_ERRORS[err.status] ?? 'Ocurrió un error, intentá de nuevo');
           return throwError(() => err);
         }),
       );

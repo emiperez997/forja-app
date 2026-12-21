@@ -1,0 +1,41 @@
+name: Dependencias
+
+# Un aviso de seguridad puede publicarse en cualquier momento, sin que nadie toque
+# el código. Por eso en los PR y en main solo advierte: no frena un cambio que no
+# tiene nada que ver. La corrida semanal sí falla, y GitHub avisa por mail.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  produccion:
+    name: Auditoría de producción
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      BLOCKING: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Buscar vulnerabilidades altas o críticas
+        run: |
+          if pnpm run audit:prod; then exit 0; fi
+          if [ "$BLOCKING" = true ]; then exit 1; fi
+          echo "::warning::La auditoría de dependencias de producción no pasó. Mirá el detalle en este job."

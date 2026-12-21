@@ -1,12 +1,10 @@
-import { Test } from '@nestjs/testing';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
-import { configureApp } from '../src/app.setup';
-import { DB_PROVIDER, type DrizzleDB } from '../src/db/db.module';
+import type { DrizzleDB } from '../src/db/db.module';
 import { nodes } from '../src/db/schema';
+import { startTestApp } from './test-app';
 import { createTestDb } from './test-db';
 
 interface NodeBody {
@@ -29,23 +27,11 @@ describe('API (e2e)', () => {
   let userSeq = 0;
 
   beforeAll(async () => {
-    process.env.JWT_SECRET = 'secreto-solo-para-tests';
     const testDb = await createTestDb();
     db = testDb.db;
     queries = testDb.queries;
     closeDb = testDb.close;
-
-    const moduleFixture = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(DB_PROVIDER)
-      .useValue(db)
-      .compile();
-
-    app = moduleFixture.createNestApplication<NestExpressApplication>();
-    configureApp(app);
-    // escuchando de verdad: con pedidos en paralelo supertest necesita un puerto fijo
-    await app.listen(0, '127.0.0.1');
+    app = await startTestApp(db);
   });
 
   afterAll(async () => {
@@ -62,7 +48,9 @@ describe('API (e2e)', () => {
   async function register(): Promise<string> {
     const res = await request(server())
       .post('/api/auth/register')
-      .send({ email: `user${++userSeq}@test.com`, password: 'secreta' })
+      // cada una desde otra IP, para no chocar con el límite de registros
+      .set('X-Forwarded-For', `10.0.0.${++userSeq}`)
+      .send({ email: `user${userSeq}@test.com`, password: 'secreta12' })
       .expect(201);
     return (res.body as { accessToken: string }).accessToken;
   }
@@ -297,8 +285,7 @@ describe('API (e2e)', () => {
     });
 
     // PGlite tiene una sola conexión, así que estos dos pedidos corren en serie:
-    // esto NO prueba la concurrencia. Que el candado se pida lo cubre el test de
-    // abajo; que alcance con transacciones paralelas hay que verlo en un Postgres real.
+    // la concurrencia de verdad se prueba en concurrency.pg-spec.ts.
     it('de dos movimientos cruzados seguidos, el segundo se rechaza', async () => {
       const a = await create('folder', 'a');
       const b = await create('folder', 'b');
@@ -389,7 +376,9 @@ describe('API (e2e)', () => {
       }).set('Origin', 'http://localhost:4200');
       expect(res.status).toBe(413);
       // sin este header el navegador ve un error de red y no el 413
-      expect(res.headers['access-control-allow-origin']).toBe('*');
+      expect(res.headers['access-control-allow-origin']).toBe(
+        'http://localhost:4200',
+      );
     });
   });
 });

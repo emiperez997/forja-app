@@ -1,4 +1,0 @@
-allowBuilds:
-  bcrypt: true
-  esbuild: false
-  unrs-resolver: false

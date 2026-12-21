@@ -4,6 +4,7 @@ import { timeout } from 'rxjs';
 import { NodesService } from './nodes.service';
 import { NodeItem } from './models/node.model';
 import { NoticeService } from './notice.service';
+import { storable } from './storable';
 
 const DEBOUNCE_MS = 800;
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -125,7 +126,7 @@ export class AutosaveService {
 
   /** Un título vacío no se podría ver ni clickear en el árbol: queda "Sin título". */
   editTitle(node: { id: string; title: string }, value: string) {
-    const title = value.trim() || UNTITLED;
+    const title = storable(value).trim() || UNTITLED;
     if (title !== this.titleOf(node)) this.edit(node.id, { title });
   }
 
@@ -172,7 +173,9 @@ export class AutosaveService {
     const draft = this.drafts().get(id);
     if (!draft || this.creating.has(id)) return;
     const { owner, error } = draft;
-    const title = draft.changes.title ?? this.nodesService.byId(id)?.title ?? UNTITLED;
+    // puede haber títulos viejos vacíos, y la API no los acepta
+    const lastTitle = draft.changes.title ?? this.nodesService.byId(id)?.title;
+    const title = lastTitle?.trim() || UNTITLED;
     this.creating.set(id, owner);
     this.setDraft(id, { ...draft, state: 'saving' });
 

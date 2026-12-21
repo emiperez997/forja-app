@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription } from 'rxjs';
 import { NodeItem, TrashItem, TreeNode } from './models/node.model';
 import { NoticeService } from './notice.service';
+import { storable } from './storable';
 import { environment } from '../../environments/environment';
 
 const NODES_URL = `${environment.apiUrl}/api/nodes`;
@@ -81,7 +82,9 @@ export class NodesService {
       return;
     }
     this.searchRequest = this.run(
-      this.http.get<NodeItem[]>(`${NODES_URL}/search/query`, { params: { q: query } }),
+      this.http.get<NodeItem[]>(`${NODES_URL}/search/query`, {
+        params: { q: storable(query) },
+      }),
       'No se pudo buscar.',
       (results) => {
         const found = this.reconcile(results, requestedAt);
@@ -93,7 +96,7 @@ export class NodesService {
 
   create(type: 'folder' | 'note', title: string, parentId?: string) {
     this.run(
-      this.http.post<NodeItem>(NODES_URL, { type, title, parentId }),
+      this.http.post<NodeItem>(NODES_URL, { type, title: storable(title), parentId }),
       type === 'folder' ? 'No se pudo crear la carpeta.' : 'No se pudo crear la nota.',
       (node) => this.add(node),
     );
@@ -101,12 +104,12 @@ export class NodesService {
 
   /** Solo el pedido, para que AutosaveService rescate cambios en una nota nueva. */
   createNote(title: string): Observable<NodeItem> {
-    return this.http.post<NodeItem>(NODES_URL, { type: 'note', title });
+    return this.http.post<NodeItem>(NODES_URL, { type: 'note', title: storable(title) });
   }
 
   /** Solo el pedido: cuándo guardar y qué hacer si falla lo decide AutosaveService. */
   saveChanges(id: string, changes: Partial<NodeItem>): Observable<NodeItem> {
-    return this.http.patch<NodeItem>(`${NODES_URL}/${id}`, changes);
+    return this.http.patch<NodeItem>(`${NODES_URL}/${id}`, storable(changes));
   }
 
   /** Refleja un guardado de título o contenido que el servidor ya confirmó. */

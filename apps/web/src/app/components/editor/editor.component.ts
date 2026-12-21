@@ -29,6 +29,12 @@ import {
 import { UploadService } from '../../core/upload.service';
 import { NoticeService } from '../../core/notice.service';
 
+const UPLOAD_ERRORS: Partial<Record<number, string>> = {
+  413: 'La imagen supera el máximo de 5 MB.',
+  415: 'Ese archivo no se puede insertar: tiene que ser una imagen JPG, PNG, WebP o GIF.',
+  429: 'Subiste muchas imágenes seguidas. Esperá un minuto y volvé a probar.',
+};
+
 /**
  * Editor de UNA nota. `content` es solo el contenido inicial: para mostrar otra
  * nota hay que crear otra instancia (en el workspace, con `track node.id`), así
@@ -51,7 +57,7 @@ import { NoticeService } from '../../core/notice.service';
       <input
         #fileInput
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/gif"
         class="hidden"
         (change)="onFileSelected($event)"
       />
@@ -190,7 +196,9 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
       },
       error: (err) => {
         console.error('Error al subir la imagen:', err);
-        if (err.status !== 401) this.notices.show('No se pudo subir la imagen.');
+        if (err.status !== 401) {
+          this.notices.show(UPLOAD_ERRORS[err.status] ?? 'No se pudo subir la imagen.');
+        }
       },
     });
   }

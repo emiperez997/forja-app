@@ -16,7 +16,7 @@ import { JwtStrategy } from './jwt.strategy';
         ({
           secret: config.get<string>('JWT_SECRET'),
           signOptions: {
-            expiresIn: config.get<string>('JWT_EXPIRES_IN') || '7d',
+            expiresIn: config.get<string>('JWT_EXPIRES_IN'),
           },
         }) as JwtModuleOptions,
     }),
