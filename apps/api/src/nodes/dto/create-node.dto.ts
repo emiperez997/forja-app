@@ -1,10 +1,11 @@
-import { IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { IsTitle } from './is-title.decorator';
 
 export class CreateNodeDto {
   @IsIn(['folder', 'note'])
   type: 'folder' | 'note' = 'note';
 
-  @IsString()
+  @IsTitle()
   title: string;
 
   @IsOptional()

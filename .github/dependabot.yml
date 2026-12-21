@@ -1,0 +1,33 @@
+version: 2
+updates:
+  # la raíz es el workspace de pnpm: incluye apps/api y apps/web
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # deja pasar unos días por si una versión recién publicada resulta maliciosa;
+    # las actualizaciones de seguridad no esperan
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      produccion:
+        dependency-type: production
+        update-types: [minor, patch]
+      desarrollo:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # las mayores se hacen a mano (en Angular, con ng update)
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/setup]
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
