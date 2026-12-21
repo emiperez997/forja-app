@@ -22,6 +22,7 @@ export class LoginComponent {
   onSubmit() {
     if (this.form.invalid) return;
     const { email, password } = this.form.value;
-    this.authService.login(email!, password!).subscribe();
+    // el mensaje de error ya lo muestra authService.errorMessage
+    this.authService.login(email!, password!).subscribe({ error: () => {} });
   }
 }

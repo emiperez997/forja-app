@@ -19,7 +19,9 @@ export class UploadsController {
   constructor(private uploadsService: UploadsService) {}
 
   @Post('image')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_SIZE_BYTES } }))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_SIZE_BYTES } }),
+  )
   async uploadImage(
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser() user: { userId: string },

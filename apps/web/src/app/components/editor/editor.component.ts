@@ -3,8 +3,6 @@ import {
   ElementRef,
   Input,
   OnDestroy,
-  OnChanges,
-  SimpleChanges,
   ViewChild,
   AfterViewInit,
   Output,
@@ -29,7 +27,13 @@ import {
   ListOrdered,
 } from 'lucide-angular';
 import { UploadService } from '../../core/upload.service';
+import { NoticeService } from '../../core/notice.service';
 
+/**
+ * Editor de UNA nota. `content` es solo el contenido inicial: para mostrar otra
+ * nota hay que crear otra instancia (en el workspace, con `track node.id`), así
+ * ni el texto, ni el deshacer, ni una imagen en camino pasan de una a otra.
+ */
 @Component({
   selector: 'app-editor',
   standalone: true,
@@ -91,7 +95,7 @@ import { UploadService } from '../../core/upload.service';
     </div>
   `,
 })
-export class EditorComponent implements AfterViewInit, OnDestroy, OnChanges {
+export class EditorComponent implements AfterViewInit, OnDestroy {
   @ViewChild('editorContainer') editorContainer!: ElementRef<HTMLDivElement>;
   @ViewChild('bubbleMenu') bubbleMenuEl!: ElementRef<HTMLDivElement>;
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
@@ -111,7 +115,10 @@ export class EditorComponent implements AfterViewInit, OnDestroy, OnChanges {
 
   private editor?: Editor;
 
-  constructor(private uploadService: UploadService) {}
+  constructor(
+    private uploadService: UploadService,
+    private notices: NoticeService,
+  ) {}
 
   ngAfterViewInit() {
     this.editor = new Editor({
@@ -143,13 +150,6 @@ export class EditorComponent implements AfterViewInit, OnDestroy, OnChanges {
     return content as any;
   }
 
-  ngOnChanges(changes: SimpleChanges) {
-    // si cambia la nota seleccionada, reseteamos el contenido del editor
-    if (changes['content'] && this.editor && !changes['content'].firstChange) {
-      this.editor.commands.setContent(this.content as any, { emitUpdate: false });
-    }
-  }
-
   ngOnDestroy() {
     this.editor?.destroy();
   }
@@ -179,8 +179,19 @@ export class EditorComponent implements AfterViewInit, OnDestroy, OnChanges {
 
   private uploadAndInsert(file: File) {
     this.uploadService.uploadImage(file).subscribe({
-      next: ({ url }) => this.insertImage(url),
-      error: (err) => console.error('Error al subir la imagen:', err),
+      next: ({ url }) => {
+        if (this.editor?.isDestroyed) {
+          this.notices.show(
+            'La imagen terminó de subir cuando ya habías salido de la nota, y no se insertó. Volvé a agregarla.',
+          );
+          return;
+        }
+        this.insertImage(url);
+      },
+      error: (err) => {
+        console.error('Error al subir la imagen:', err);
+        if (err.status !== 401) this.notices.show('No se pudo subir la imagen.');
+      },
     });
   }
 

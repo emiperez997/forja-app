@@ -1,11 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule, FilePlus, FolderPlus, Pencil, Trash2 } from 'lucide-angular';
-import { ContextMenuService } from '../../core/context-menu.service';
+import { ContextMenuService, ContextMenuState } from '../../core/context-menu.service';
 import { NodesService } from '../../core/nodes.service';
 import { ModalService } from '../../core/modal.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { SelectionService } from '../../core/selection.service';
+import { AutosaveService } from '../../core/autosave.service';
 
 @Component({
   selector: 'app-context-menu',
@@ -60,6 +61,7 @@ export class ContextMenuComponent {
   private modalService = inject(ModalService);
   private confirmService = inject(ConfirmService);
   private selectionService = inject(SelectionService);
+  private autosave = inject(AutosaveService);
 
   readonly FilePlus = FilePlus;
   readonly FolderPlus = FolderPlus;
@@ -86,34 +88,36 @@ export class ContextMenuComponent {
     });
   }
 
-  rename(state: { node: { id: string; title: string } }) {
+  rename(state: ContextMenuState) {
     this.menu.close();
     this.modalService.open({
       title: 'Renombrar',
       placeholder: 'Nuevo nombre',
-      initialValue: state.node.title,
+      initialValue: this.autosave.titleOf(this.current(state)),
       confirmLabel: 'Guardar',
-      onConfirm: (title) => this.nodesService.rename(state.node.id, title),
+      onConfirm: (title) => this.autosave.rename(this.current(state), title),
     });
   }
 
-  remove(state: { node: { id: string; type: string; title: string } }) {
+  remove(state: ContextMenuState) {
     this.menu.close();
     const isFolder = state.node.type === 'folder';
+    const title = this.autosave.titleOf(this.current(state));
 
     this.confirmService.open({
       title: isFolder ? 'Eliminar carpeta' : 'Eliminar nota',
       message: isFolder
-        ? `Se va a eliminar "${state.node.title}" y todo lo que tiene adentro. Esta acción no se puede deshacer.`
-        : `Se va a eliminar "${state.node.title}". Esta acción no se puede deshacer.`,
-      confirmLabel: 'Eliminar',
+        ? `"${title}" y todo lo que tiene adentro van a ir a la papelera. Desde ahí los podés restaurar.`
+        : `"${title}" va a ir a la papelera. Desde ahí la podés restaurar.`,
+      confirmLabel: 'Mover a la papelera',
       danger: true,
-      onConfirm: () => {
-        this.nodesService.remove(state.node.id);
-        if (this.selectionService.selectedNode()?.id === state.node.id) {
-          this.selectionService.clear();
-        }
-      },
+      onConfirm: () =>
+        this.nodesService.remove(state.node.id, (removed) => this.selectionService.clear(removed)),
     });
+  }
+
+  /** El menú guarda el nodo de cuando se abrió: el título pudo cambiar desde entonces. */
+  private current({ node }: ContextMenuState) {
+    return this.nodesService.byId(node.id) ?? node;
   }
 }

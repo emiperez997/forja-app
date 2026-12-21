@@ -5,6 +5,7 @@ import { TreeNode } from '../../core/models/node.model';
 import { SelectionService } from '../../core/selection.service';
 import { ContextMenuService } from '../../core/context-menu.service';
 import { NodesService } from '../../core/nodes.service';
+import { AutosaveService } from '../../core/autosave.service';
 
 @Component({
   selector: 'app-tree',
@@ -32,7 +33,7 @@ import { NodesService } from '../../core/nodes.service';
               [class.text-ink]="node.type === 'note'"
               [class.opacity-60]="node.type === 'note'"
             />
-            <span>{{ node.title }}</span>
+            <span>{{ autosave.titleOf(node) }}</span>
           </div>
           @if (node.children.length > 0) {
             <app-tree [nodes]="node.children" />
@@ -50,6 +51,7 @@ export class TreeComponent {
 
   selectionService = inject(SelectionService);
   contextMenu = inject(ContextMenuService);
+  autosave = inject(AutosaveService);
   private nodesService = inject(NodesService);
 
   onNodeClick(node: TreeNode) {
