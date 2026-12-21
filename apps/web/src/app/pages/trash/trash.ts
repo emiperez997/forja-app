@@ -10,6 +10,8 @@ import {
   Trash2,
 } from 'lucide-angular';
 import { NodesService } from '../../core/nodes.service';
+import { ConfirmService } from '../../core/confirm.service';
+import { TrashItem } from '../../core/models/node.model';
 
 @Component({
   selector: 'app-trash',
@@ -37,6 +39,9 @@ import { NodesService } from '../../core/nodes.service';
                 class="w-4 h-4 opacity-60"
               />
               {{ node.title }}
+              @if (node.itemCount > 0) {
+                <span class="text-xs text-ink/50">con {{ itemsLabel(node) }} adentro</span>
+              }
             </span>
             <div class="flex gap-3">
               <button
@@ -46,7 +51,7 @@ import { NodesService } from '../../core/nodes.service';
                 <lucide-icon [img]="RotateCcw" class="w-3.5 h-3.5" /> Restaurar
               </button>
               <button
-                (click)="onDeletePermanent(node.id)"
+                (click)="onDeletePermanent(node)"
                 class="flex items-center gap-1 text-xs text-red-600 hover:underline"
               >
                 <lucide-icon [img]="Trash2" class="w-3.5 h-3.5" /> Eliminar para siempre
@@ -60,6 +65,7 @@ import { NodesService } from '../../core/nodes.service';
 })
 export class TrashComponent implements OnInit {
   nodesService = inject(NodesService);
+  private confirmService = inject(ConfirmService);
 
   readonly ArrowLeft = ArrowLeft;
   readonly Folder = Folder;
@@ -71,8 +77,18 @@ export class TrashComponent implements OnInit {
     this.nodesService.loadTrash();
   }
 
-  onDeletePermanent(id: string) {
-    // acá podés engancharlo a tu ConfirmService, igual que en el menú contextual
-    this.nodesService.removePermanent(id);
+  itemsLabel(node: TrashItem) {
+    return node.itemCount === 1 ? '1 elemento' : `${node.itemCount} elementos`;
+  }
+
+  onDeletePermanent(node: TrashItem) {
+    const contents = node.itemCount > 0 ? `, con ${this.itemsLabel(node)} adentro` : '';
+    this.confirmService.open({
+      title: 'Eliminar para siempre',
+      message: `Se va a eliminar "${node.title}"${contents}. Esta acción no se puede deshacer.`,
+      confirmLabel: 'Eliminar para siempre',
+      danger: true,
+      onConfirm: () => this.nodesService.removePermanent(node.id),
+    });
   }
 }

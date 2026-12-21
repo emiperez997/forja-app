@@ -21,6 +21,7 @@ import { ModalService } from '../../core/modal.service';
           <input
             #inputRef
             [(ngModel)]="value"
+            maxlength="255"
             [placeholder]="config.placeholder"
             (keyup.enter)="confirm(config)"
             (keyup.escape)="modalService.close()"

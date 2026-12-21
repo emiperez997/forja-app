@@ -12,12 +12,19 @@ export class UploadsService {
     });
   }
 
-  uploadImage(file: Express.Multer.File, userId: string): Promise<{ url: string }> {
+  uploadImage(
+    file: Express.Multer.File,
+    userId: string,
+  ): Promise<{ url: string }> {
     return new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
         { folder: `forja/${userId}`, resource_type: 'image' },
         (error, result) => {
-          if (error || !result) return reject(error);
+          if (error || !result) {
+            return reject(
+              new Error(error?.message ?? 'Cloudinary no devolvió la imagen'),
+            );
+          }
           resolve({ url: result.secure_url });
         },
       );

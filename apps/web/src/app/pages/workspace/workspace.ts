@@ -1,8 +1,10 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
   LucideAngularModule,
+  Folder,
+  FileText,
   Trash2,
   LogOut,
   FolderPlus,
@@ -12,11 +14,12 @@ import {
 } from 'lucide-angular';
 import { NodesService } from '../../core/nodes.service';
 import { SelectionService } from '../../core/selection.service';
+import { NodeItem } from '../../core/models/node.model';
 import { AuthService } from '../../core/auth.service';
 import { ModalService } from '../../core/modal.service';
 import { TreeComponent } from '../../components/tree/tree.component';
 import { EditorComponent } from '../../components/editor/editor.component';
-import { Subject, debounceTime } from 'rxjs';
+import { AutosaveService } from '../../core/autosave.service';
 
 @Component({
   selector: 'app-workspace',
@@ -24,7 +27,9 @@ import { Subject, debounceTime } from 'rxjs';
   imports: [CommonModule, RouterLink, LucideAngularModule, TreeComponent, EditorComponent],
   templateUrl: './workspace.html',
 })
-export class WorkspaceComponent implements OnInit {
+export class WorkspaceComponent implements OnInit, OnDestroy {
+  readonly Folder = Folder;
+  readonly FileText = FileText;
   readonly Trash2 = Trash2;
   readonly LogOut = LogOut;
   readonly FolderPlus = FolderPlus;
@@ -32,26 +37,45 @@ export class WorkspaceComponent implements OnInit {
   readonly Search = Search;
   readonly Home = Home;
 
-  private contentChange$ = new Subject<unknown>();
+  /** Cero o una nota: como lista, `track` recrea el panel entero al cambiar de nota. */
+  openNotes = computed(() => {
+    const node = this.selectionService.selectedNode();
+    return node ? [node] : [];
+  });
+
+  /** El título tal cual se está escribiendo: mientras tanto nada reescribe el campo. */
+  private typedTitle = signal<{ id: string; value: string } | null>(null);
 
   constructor(
     public nodesService: NodesService,
     public selectionService: SelectionService,
     public authService: AuthService,
+    public autosave: AutosaveService,
     private modalService: ModalService,
-  ) {
-    this.contentChange$.pipe(debounceTime(800)).subscribe((content) => {
-      const node = this.selectionService.selectedNode();
-      if (node) this.nodesService.updateContent(node.id, content);
-    });
-  }
+  ) {}
 
   ngOnInit() {
     this.nodesService.load();
   }
 
-  onContentChange(content: unknown) {
-    this.contentChange$.next(content);
+  ngOnDestroy() {
+    this.autosave.flush();
+    this.nodesService.search(''); // el campo de búsqueda vuelve vacío
+  }
+
+  titleValue(node: NodeItem): string {
+    const typed = this.typedTitle();
+    return typed?.id === node.id ? typed.value : this.autosave.titleOf(node);
+  }
+
+  onTitleInput(node: NodeItem, value: string) {
+    this.typedTitle.set({ id: node.id, value });
+    this.autosave.editTitle(node, value);
+  }
+
+  onTitleBlur(node: NodeItem) {
+    this.typedTitle.set(null);
+    this.autosave.flush(node.id);
   }
 
   onDropToRoot(event: DragEvent) {

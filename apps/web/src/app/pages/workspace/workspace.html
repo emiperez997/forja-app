@@ -55,9 +55,14 @@
       @for (node of results; track node.id) {
       <li
         (click)="selectionService.select(node)"
-        class="flex items-center gap-2 text-sm py-1 px-2 rounded hover:bg-border cursor-pointer"
+        class="flex items-center gap-2 text-sm py-1 px-2 rounded"
+        [class]="node.type === 'note' ? 'hover:bg-border cursor-pointer' : 'text-ink/60'"
       >
-        {{ node.title }}
+        <lucide-icon
+          [img]="node.type === 'folder' ? Folder : FileText"
+          class="w-4 h-4 shrink-0 opacity-60"
+        />
+        <span>{{ autosave.titleOf(node) }}</span>
       </li>
       }
     </ul>
@@ -79,16 +84,30 @@
   </aside>
 
   <main class="flex-1 overflow-y-auto">
-    @if (selectionService.selectedNode(); as node) {
+    @for (node of openNotes(); track node.id) {
     <div class="max-w-2xl mx-auto px-8 py-10">
+      <p class="min-h-4 mb-2 text-xs text-right text-ink/40 whitespace-nowrap">
+        @switch (autosave.statusOf(node.id)) {
+          @case ('pending') { Guardando… }
+          @case ('saving') { Guardando… }
+          @case ('saved') { Guardado }
+          @case ('error') { <span class="text-red-600">Sin guardar</span> }
+        }
+      </p>
       <input
-        [value]="node.title"
-        (blur)="nodesService.rename(node.id, $any($event.target).value)"
+        [value]="titleValue(node)"
+        (input)="onTitleInput(node, $any($event.target).value)"
+        (blur)="onTitleBlur(node)"
+        maxlength="255"
+        aria-label="Título"
         class="w-full text-3xl font-serif text-ink mb-6 border-none outline-none bg-transparent"
       />
-      <app-editor [content]="node.content" (contentChange)="onContentChange($event)" />
+      <app-editor
+        [content]="autosave.contentOf(node)"
+        (contentChange)="autosave.edit(node.id, { content: $event })"
+      />
     </div>
-    } @else {
+    } @empty {
     <div class="h-full flex items-center justify-center text-ink/40">
       <p>Seleccioná o creá una nota para empezar a escribir</p>
     </div>
