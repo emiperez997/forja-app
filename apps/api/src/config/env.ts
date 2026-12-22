@@ -14,7 +14,7 @@ function parseOrigin(value: string): string | null {
   return isHttp && isExact && isOnlyOrigin ? url.origin : null;
 }
 
-function isPostgresUrl(value: string): boolean {
+export function isPostgresUrl(value: string): boolean {
   return (
     URL.canParse(value) &&
     ['postgres:', 'postgresql:'].includes(new URL(value).protocol)

@@ -66,3 +66,4 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm run build:web
       - run: pnpm run test:web
+      - run: pnpm run test:deploy

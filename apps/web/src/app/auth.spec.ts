@@ -16,7 +16,7 @@ describe('ingreso y registro', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  async function open(url: '/login' | '/register') {
+  async function open(url: string) {
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -68,6 +68,19 @@ describe('ingreso y registro', () => {
     await fill(email, password);
     expect(root.textContent).toContain(message);
     expect(submit().disabled).toBe(true);
+  });
+
+  it('una dirección que no existe lleva al inicio, y sin sesión al ingreso', async () => {
+    await open('/no-existe/nada');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(root.querySelector('input[type=password]')).not.toBeNull();
+  });
+
+  it('una dirección que no existe lleva al inicio si hay sesión', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => 'x.e30.x', setItem() {}, removeItem() {} });
+    await open('/no-existe');
+    expect(TestBed.inject(Router).url).toBe('/');
+    expect(root.querySelector('app-tree')).not.toBeNull();
   });
 
   it('el registro acepta 8 caracteres', async () => {
