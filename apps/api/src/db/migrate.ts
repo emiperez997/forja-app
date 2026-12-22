@@ -5,6 +5,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { join } from 'path';
 import { Client } from 'pg';
 import { describeDatabaseError } from '../common/database-error';
+import { isPostgresUrl } from '../config/env';
 
 /**
  * Aplica las migraciones pendientes sin drizzle-kit, que es dependencia de
@@ -12,8 +13,12 @@ import { describeDatabaseError } from '../common/database-error';
  */
 async function run() {
   dotenv.config({ quiet: true });
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString = process.env.DATABASE_URL?.trim();
   if (!connectionString) throw new Error('Falta definir DATABASE_URL');
+  // el mensaje no repite el valor: puede ser un secreto mal pegado
+  if (!isPostgresUrl(connectionString)) {
+    throw new Error('DATABASE_URL tiene que ser una URL postgresql://');
+  }
 
   const client = new Client({ connectionString });
   // sin esto, si se corta la conexión el proceso muere antes de informar el error,

@@ -20,4 +20,6 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./pages/trash/trash').then((m) => m.TrashComponent),
   },
+  // una dirección que no existe: al inicio, que sin sesión manda al ingreso
+  { path: '**', redirectTo: '' },
 ];
